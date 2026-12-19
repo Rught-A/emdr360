@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EMDR 3D & Estimulación Bilateral</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; overflow: hidden; background: #090c12;
+      font-family: system-ui, -apple-system, sans-serif; color: #f1f5f9;
+      touch-action: none; user-select: none;
+    }
+    #topBar {
+      position: absolute; top: 12px; right: 12px; z-index: 20;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .badge {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #334155;
+      padding: 7px 11px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      color: #e2e8f0;
+    }
+    #toggleMenuBtn {
+      background: rgba(30, 41, 59, 0.92); color: #e2e8f0; border: 1px solid #475569;
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    #ui {
+      position: absolute; top: 54px; left: 12px; right: 12px; max-width: 760px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: rgba(15, 23, 42, 0.9); padding: 12px;
+      border-radius: 12px; border: 1px solid #1e293b;
+      backdrop-filter: blur(8px); z-index: 10;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #ui.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    button, select {
+      background: #2563eb; color: white; border: none; padding: 8px 12px;
+      border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    button.stop { background: #dc2626; }
+    button.secondary { background: #334155; }
+    select { background: #1e293b; border: 1px solid #334155; color: #f8fafc; }
+    .control-group {
+      display: flex; align-items: center; gap: 6px; font-size: 12px;
+      color: #cbd5e1; background: #1e293b; padding: 6px 10px; border-radius: 8px;
+    }
+    input[type="range"] { width: 80px; accent-color: #ef4444; cursor: pointer; }
+    .hint { font-size: 12px; color: #94a3b8; width: 100%; line-height: 1.4; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://jsdelivr.net",
+        "three/addons/": "https://jsdelivr.net"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="topBar">
+    <div class="badge" id="passCounter">Pases: 0</div>
+    <button id="resetPassesBtn" class="secondary" title="Reiniciar contador">↺</button>
+    <button id="toggleMenuBtn">Ocultar menú</button>
+  </div>
+
+  <div id="ui">
+    <button id="audioBtn">▶ Iniciar</button>
+    <button id="viewBtn" class="secondary">👁 Vista Paciente</button>
+
+    <select id="modeSelect" title="Modo de estimulación">
+      <option value="pingpong">Luz: Vaivén (Izq ↔ Der)</option>
+      <option value="ltr">Luz: Izquierda → Derecha</option>
+      <option value="rtl">Luz: Derecha → Izquierda</option>
+      <option value="manual">3D: Punto libre (Tocar)</option>
+      <option value="orbit">3D: Órbita 360°</option>
+    </select>
+
+    <select id="soundTypeSelect" title="Tipo de audio">
+      <option value="pulse">Audio: Pulso suave (Extremos)</option>
+      <option value="continuous">Audio: Tono continuo 3D</option>
+    </select>
+
+    <select id="setLimitSelect" title="Pausa automática por tanda">
+      <option value="0">Tanda: Libre</option>
+      <option value="24" selected>Tanda: 24 pases</option>
+      <option value="30">Tanda: 30 pases</option>
+    </select>
+
+    <select id="colorSelect" title="Color de luz">
+      <option value="red">Luz Roja (Penguin)</option>
+      <option value="blue">Luz Azul (Clásica)</option>
+      <option value="green">Luz Verde (Calma)</option>
+    </select>
+
+    <div class="control-group">
+      <span>Velocidad:</span>
+      <input type="range" id="speedRange" min="0.4" max="2.4" step="0.1" value="1.0">
+    </div>
+
+    <div class="hint">
+      • <b>Cabeza 3D:</b> Arrastra para rotar 360°; en modo "Punto libre", toca fuera de la cabeza para fijar el sonido. • <b>Tecla ESC:</b> Detención inmediata (usar auriculares).
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // 1. Escena, Cámara y Renderizador
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090c12, 0.04);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0.8, 6.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enablePan = false;
+    controls.minDistance = 3.2;
+    controls.maxDistance = 11;
+
+    // 2. Iluminación
+    scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+    const dirLight = new THREE.DirectionalLight(0xcbd5e1, 0.75);
+    dirLight.position.set(2, 5, 3);
+    scene.add(dirLight);
+
+    // 3. Modelo de Cabeza Humana 3D (mira hacia +Z)
+    const headGroup = new THREE.Group();
+    const headMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.1 });
+    const featureMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.4 });
+
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.95, 36, 36), headMat);
+    cranium.scale.set(0.86, 1.12, 1.0);
+    headGroup.add(cranium);
+
+    const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 0.65, 24), headMat);
+    jaw.position.set(0, -0.68, 0.12);
+    headGroup.add(jaw);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.38, 16), featureMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, -0.05, 1.02);
+    headGroup.add(nose);
+
+    const earGeo = new THREE.SphereGeometry(0.2, 16, 16);
+    earGeo.scale(0.38, 1.1, 0.7);
+    const leftEar = new THREE.Mesh(earGeo, featureMat);
+    leftEar.position.set(0.84, -0.05, 0); // +X es oído izquierdo de la cabeza mirando a +Z
+    const rightEar = new THREE.Mesh(earGeo, featureMat);
+    rightEar.position.set(-0.84, -0.05, 0); // -X es oído derecho
+    headGroup.add(leftEar, rightEar);
+    headGroup.position.y = 0.35;
+    scene.add(headGroup);
+
+    const orbitRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.48, 2.51, 64),
+      new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide })
+    );
+    orbitRing.rotation.x = Math.PI / 2;
+    orbitRing.position.y = 0.35;
+    scene.add(orbitRing);
+
+    // 4. Barra Horizontal LED (Adaptable a pantalla vertical/horizontal)
+    const barGroup = new THREE.Group();
+    const baseBarWidth = 5.4;
+    const barFrame = new THREE.Mesh(
+      new THREE.BoxGeometry(baseBarWidth, 0.22, 0.14),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.3, metalness: 0.7 })
+    );
+    const barTrack = new THREE.Mesh(
+      new THREE.BoxGeometry(baseBarWidth - 0.2, 0.05, 0.15),
+      new THREE.MeshBasicMaterial({ color: 0x1f2937 })
+    );
+    barGroup.add(barFrame, barTrack);
+    barGroup.position.set(0, -1.35, 1.35);
+    scene.add(barGroup);
+
+    // 5. Esfera Luminosa y Sonora
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    const soundSphere = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 24), lightMat);
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.28 })
+    );
+    const pointLight = new THREE.PointLight(0xff2a2a, 4.5, 7);
+    soundSphere.add(halo, pointLight);
+    scene.add(soundSphere);
+
+    const colorMap = { red: 0xff2a2a, blue: 0x38bdf8, green: 0x22c55e };
+    document.getElementById('colorSelect').addEventListener('change', (e) => {
+      const hex = colorMap[e.target.value];
+      lightMat.color.setHex(hex);
+      halo.material.color.setHex(hex);
+      pointLight.color.setHex(hex);
+    });
+
+    // Ajuste responsivo de la barra según proporción de pantalla (móvil vertical vs PC)
+    let currentMaxSpan = (baseBarWidth - 0.45) / 2;
+    let isPatientView = false;
+
+    function updateResponsiveLayout() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const camZ = isPatientView ? 5.2 : 6.5;
+      const distToBar = camZ - barGroup.position.z;
+      const visibleHeight = 2 * distToBar * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const visibleWidth = visibleHeight * camera.aspect;
+
+      const targetWidth = Math.min(baseBarWidth, visibleWidth * 0.88);
+      const scaleX = targetWidth / baseBarWidth;
+      barGroup.scale.set(scaleX, 1, 1);
+      currentMaxSpan = (targetWidth - 0.36) / 2;
+    }
+    window.addEventListener('resize', updateResponsiveLayout);
+    updateResponsiveLayout();
+
+    // 6. Motor de Audio Espacial 3D (Web Audio API + HRTF)
+    let audioCtx, panner, contOsc, contGain, isPlaying = false;
+
+    function initAudio() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContext();
+
+      panner = audioCtx.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = 1.2;
+      panner.maxDistance = 12;
+      panner.rolloffFactor = 1;
+      panner.connect(audioCtx.destination);
+
+      updateListenerOrientation();
+
+      // Oscilador continuo suavizado
+      contOsc = audioCtx.createOscillator();
+      contOsc.type = 'sine';
+      contOsc.frequency.value = 396;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 750;
+
+      contGain = audioCtx.createGain();
+      contGain.gain.value = 0.0001;
+
+      contOsc.connect(filter);
+      filter.connect(contGain);
+      contGain.connect(panner);
+      contOsc.start();
+    }
+
+    function updateListenerOrientation() {
+      if (!audioCtx) return;
+      const dirZ = isPatientView ? -1 : 1;
+      audioCtx.listener.positionX.value = 0;
+      audioCtx.listener.positionY.value = 0;
+      audioCtx.listener.positionZ.value = 0;
+      audioCtx.listener.forwardX.value = 0;
+      audioCtx.listener.forwardY.value = 0;
+      audioCtx.listener.forwardZ.value = dirZ;
+      audioCtx.listener.upX.value = 0;
+      audioCtx.listener.upY.value = 1;
+      audioCtx.listener.upZ.value = 0;
+    }
+
+    function syncAudioToSphere() {
+      if (!panner) return;
+      panner.positionX.value = soundSphere.position.x;
+      panner.positionY.value = soundSphere.position.y;
+      panner.positionZ.value = soundSphere.position.z;
+    }
+
+    // Pulso terapéutico suave en la coordenada 3D actual
+    function playSoftPulse(pitch = 432) {
+      if (!audioCtx || !isPlaying) return;
+      if (document.getElementById('soundTypeSelect').value !== 'pulse') return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(pitch, now);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.28, now + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+
+      osc.connect(gain);
+      gain.connect(panner);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    function updateContinuousAudioState() {
+      if (!audioCtx || !contGain) return;
+      const isContinuous = document.getElementById('soundTypeSelect').value === 'continuous';
+      const target = (isPlaying && isContinuous) ? 0.2 : 0.0001;
+      contGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.06);
+    }
+
+    document.getElementById('soundTypeSelect').addEventListener('change', updateContinuousAudioState);
+
+    // 7. Contador de pases y control de tanda
+    let passCount = 0;
+    const passCounterEl = document.getElementById('passCounter');
+
+    function registerPass(pitch = 432) {
+      passCount++;
+      passCounterEl.textContent = `Pases: ${passCount}`;
+      playSoftPulse(pitch);
+
+      const limit = parseInt(document.getElementById('setLimitSelect').value, 10);
+      if (limit > 0 && passCount >= limit) {
+        stopSession();
+      }
+    }
+
+    function resetPasses() {
+      passCount = 0;
+      passCounterEl.textContent = 'Pases: 0';
+    }
+    document.getElementById('resetPassesBtn').addEventListener('click', resetPasses);
+
+    // 8. Selección táctil del punto sonoro en espacio 3D
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    let downPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (isPatientView) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      if (dist > 8) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      if (raycaster.intersectObject(headGroup, true).length > 0) return;
+
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      dragPlane.setFromNormalAndCoplanarPoint(camDir, new THREE.Vector3(0, 0.35, 0));
+
+      const hit = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(dragPlane, hit)) {
+        const center = new THREE.Vector3(0, 0.35, 0);
+        const offset = hit.clone().sub(center);
+        if (offset.length() < 1.55) offset.setLength(1.55);
+        if (offset.length() > 4.2) offset.setLength(4.2);
+        soundSphere.position.copy(center).add(offset);
+        document.getElementById('modeSelect').value = 'manual';
+        syncAudioToSphere();
+        playSoftPulse(440);
+      }
+    });
+
+    // 9. Controles de Inicio / Pausa / Vista
+    const audioBtn = document.getElementById('audioBtn');
+
+    async function startSession() {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const limit = parseInt(document.getElementById('setLimitSelect').value, 10);
+      if (limit > 0 && passCount >= limit) resetPasses();
+
+      isPlaying = true;
+      audioBtn.textContent = '⏹ Pausar';
+      audioBtn.classList.add('stop');
+      updateContinuousAudioState();
+    }
+
+    function stopSession() {
+      isPlaying = false;
+      audioBtn.textContent = '▶ Iniciar';
+      audioBtn.classList.remove('stop');
+      updateContinuousAudioState();
+    }
+
+    audioBtn.addEventListener('click', () => {
+      if (!isPlaying) startSession();
+      else stopSession();
+    });
+
+    // Tecla ESC como freno clínico inmediato
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isPlaying) stopSession();
+    });
+
+    const viewBtn = document.getElementById('viewBtn');
+    viewBtn.addEventListener('click', () => {
+      isPatientView = !isPatientView;
+      headGroup.visible = !isPatientView;
+      orbitRing.visible = !isPatientView;
+      controls.enabled = !isPatientView;
+
+      if (isPatientView) {
+        camera.position.set(0, 0, 5.2);
+        camera.lookAt(0, 0, 0);
+        barGroup.position.set(0, 0, 1.35);
+        if (['manual', 'orbit'].includes(document.getElementById('modeSelect').value)) {
+          document.getElementById('modeSelect').value = 'pingpong';
+        }
+        viewBtn.textContent = '🧠 Vista Cabeza 3D';
+      } else {
+        camera.position.set(0, 0.8, 6.5);
+        barGroup.position.set(0, -1.35, 1.35);
+        viewBtn.textContent = '👁 Vista Paciente';
+      }
+      updateResponsiveLayout();
+      updateListenerOrientation();
+    });
+
+    const toggleMenuBtn = document.getElementById('toggleMenuBtn');
+    const uiPanel = document.getElementById('ui');
+    toggleMenuBtn.addEventListener('click', () => {
+      uiPanel.classList.toggle('hidden');
+      toggleMenuBtn.textContent = uiPanel.classList.contains('hidden') ? 'Mostrar menú' : 'Ocultar menú';
+    });
+
+    // 10. Bucle Principal de Animación
+    let phase = 0;
+    let prevSign = 1;
+    let linearProgress = 0;
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const mode = document.getElementById('modeSelect').value;
+      const speed = parseFloat(document.getElementById('speedRange').value);
+
+      barGroup.visible = !['manual', 'orbit'].includes(mode);
+
+      if (isPlaying) {
+        if (mode === 'pingpong') {
+          phase += dt * speed * 2.6;
+          const x = Math.sin(phase) * currentMaxSpan;
+          const cosSign = Math.sign(Math.cos(phase)) || 1;
+          if (cosSign !== prevSign) {
+            prevSign = cosSign;
+            registerPass(cosSign < 0 ? 432 : 396);
+          }
+          soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.08);
+        } else if (mode === 'ltr') {
+          linearProgress += dt * speed * 0.65;
+          if (linearProgress >= 1) {
+            linearProgress %= 1;
+            registerPass(432);
+          }
+          const x = -currentMaxSpan + linearProgress * (currentMaxSpan * 2);
+          soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.08);
+        } else if (mode === 'rtl') {
+          linearProgress += dt * speed * 0.65;
+          if (linearProgress >= 1) {
+            linearProgress %= 1;
+            registerPass(396);
+          }
+          const x = currentMaxSpan - linearProgress * (currentMaxSpan * 2);
+          soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.08);
+        } else if (mode === 'orbit') {
+          const prevHalfTurns = Math.floor(phase / Math.PI);
+          phase += dt * speed * 1.8;
+          if (Math.floor(phase / Math.PI) > prevHalfTurns) {
+            registerPass(415);
+          }
+          soundSphere.position.set(Math.cos(phase) * 2.5, 0.35, Math.sin(phase) * 2.5);
+        }
+      }
+
+      syncAudioToSphere();
+      if (controls.enabled) controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
