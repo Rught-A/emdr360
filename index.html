@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>EMDR 3D & Estimulación Bilateral</title>
+  <title>EMDR 3D & Estimulación Espacial</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -12,45 +12,77 @@
       touch-action: none; user-select: none;
     }
     #topBar {
-      position: absolute; top: 12px; right: 12px; z-index: 20;
+      position: absolute; top: 12px; right: 12px; z-index: 25;
       display: flex; gap: 8px; align-items: center;
     }
     .badge {
-      background: rgba(15, 23, 42, 0.92); border: 1px solid #334155;
+      background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
       padding: 7px 11px; border-radius: 8px; font-size: 13px; font-weight: 600;
       color: #e2e8f0;
     }
     #toggleMenuBtn {
-      background: rgba(30, 41, 59, 0.94); color: #e2e8f0; border: 1px solid #475569;
+      background: rgba(30, 41, 59, 0.4); color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
       padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
     }
     #ui {
-      position: absolute; top: 54px; left: 12px; right: 12px; max-width: 780px;
-      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-      background: rgba(15, 23, 42, 0.92); padding: 12px;
-      border-radius: 12px; border: 1px solid #1e293b;
-      backdrop-filter: blur(8px); z-index: 10;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      position: absolute; bottom: 48px; left: 12px; width: min(780px, calc(100vw - 24px));
+      display: flex; flex-direction: column; gap: 8px;
+      background: rgba(15, 23, 42, 0.22);
+      padding: 10px 12px;
+      border-radius: 12px; border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      z-index: 20;
+      cursor: grab;
+      transition: opacity 0.2s ease, width 0.2s ease;
     }
-    #ui.hidden { opacity: 0; pointer-events: none; transform: translateY(-10px); }
+    #ui:active { cursor: grabbing; }
+    #ui.hidden { opacity: 0; pointer-events: none; }
+    #ui.minimized { width: auto; }
+    #ui.minimized .collapsible { display: none; }
+    #dragHandle {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 12px; color: #e2e8f0; font-weight: 600;
+      touch-action: none;
+    }
+    #ui.minimized #dragHandle { border-bottom: none; padding-bottom: 0; }
+    .panel-controls {
+      display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+    }
     button, select {
-      background: #2563eb; color: white; border: none; padding: 8px 12px;
-      border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+      background: rgba(37, 99, 235, 0.78); color: white;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 7px 11px; border-radius: 8px; font-size: 12.5px; cursor: pointer; font-weight: 600;
     }
-    button.stop { background: #dc2626; }
-    button.secondary { background: #334155; }
-    select { background: #1e293b; border: 1px solid #334155; color: #f8fafc; }
+    button.stop { background: rgba(220, 38, 38, 0.82); }
+    button.secondary { background: rgba(51, 65, 85, 0.52); }
+    button.mini-btn { padding: 4px 9px; font-size: 12px; background: rgba(51, 65, 85, 0.55); }
+    select { background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(148, 163, 184, 0.28); color: #f8fafc; }
+    select option { background: #0f172a; color: #f8fafc; }
     .control-group {
       display: flex; align-items: center; gap: 6px; font-size: 12px;
-      color: #cbd5e1; background: #1e293b; padding: 6px 10px; border-radius: 8px;
+      color: #f1f5f9; background: rgba(15, 23, 42, 0.42);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 6px 10px; border-radius: 8px;
     }
-    input[type="range"] { width: 80px; accent-color: #ef4444; cursor: pointer; }
-    .hint { font-size: 12px; color: #94a3b8; width: 100%; line-height: 1.4; }
+    input[type="range"] { width: 76px; accent-color: #ef4444; cursor: pointer; }
+    .hint { font-size: 11.5px; color: #e2e8f0; width: 100%; line-height: 1.35; opacity: 0.88; }
+    #zoneIndicator {
+      position: absolute; bottom: 12px; left: 12px;
+      background: rgba(15, 23, 42, 0.35); border: 1px solid rgba(148, 163, 184, 0.22);
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+      color: #e2e8f0; padding: 6px 12px; border-radius: 8px; font-size: 12px;
+      z-index: 12; pointer-events: none;
+    }
     #statusMsg {
-      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.95); border: 1px solid #334155;
-      color: #cbd5e1; padding: 8px 14px; border-radius: 8px; font-size: 12px;
-      z-index: 15; pointer-events: none; text-align: center;
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #334155;
+      color: #cbd5e1; padding: 10px 16px; border-radius: 8px; font-size: 13px;
+      z-index: 30; pointer-events: none; text-align: center;
     }
   </style>
 </head>
@@ -58,52 +90,127 @@
   <div id="topBar">
     <div class="badge" id="passCounter">Pases: 0</div>
     <button id="resetPassesBtn" class="secondary" title="Reiniciar contador">↺</button>
-    <button id="toggleMenuBtn">Ocultar menú</button>
+    <button id="toggleMenuBtn">Ocultar panel</button>
   </div>
 
   <div id="ui">
-    <button id="audioBtn">▶ Iniciar</button>
-    <button id="viewBtn" class="secondary">👁 Vista Paciente</button>
-
-    <select id="modeSelect" title="Modo de estimulación">
-      <option value="pingpong">Luz: Vaivén (Izq ↔ Der)</option>
-      <option value="ltr">Luz: Izquierda → Derecha</option>
-      <option value="rtl">Luz: Derecha → Izquierda</option>
-      <option value="manual">3D: Punto libre (Tocar)</option>
-      <option value="orbit">3D: Órbita 360°</option>
-    </select>
-
-    <select id="soundTypeSelect" title="Tipo de audio">
-      <option value="pulse">Audio: Pulso suave (Extremos)</option>
-      <option value="continuous">Audio: Tono continuo 3D</option>
-    </select>
-
-    <select id="setLimitSelect" title="Pausa automática por tanda">
-      <option value="0">Tanda: Libre</option>
-      <option value="24" selected>Tanda: 24 pases</option>
-      <option value="30">Tanda: 30 pases</option>
-    </select>
-
-    <select id="colorSelect" title="Color de luz">
-      <option value="red">Luz Roja (Penguin)</option>
-      <option value="blue">Luz Azul (Clásica)</option>
-      <option value="green">Luz Verde (Calma)</option>
-    </select>
-
-    <div class="control-group">
-      <span>Velocidad:</span>
-      <input type="range" id="speedRange" min="0.4" max="2.4" step="0.1" value="1.0">
+    <div id="dragHandle">
+      <span>⋮⋮ Mover panel</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button id="quickAudioBtn" style="display:none; padding:4px 10px;">▶ Iniciar</button>
+        <button id="minimizeBtn" class="mini-btn" title="Compactar o expandir panel">Compactar</button>
+      </div>
     </div>
 
-    <div class="hint">
-      • <b>Cabeza 3D:</b> Arrastra para rotar 360°; en modo "Punto libre", toca fuera de la cabeza para fijar el sonido. • <b>Tecla ESC:</b> Detención inmediata (usar auriculares).
+    <div class="panel-controls collapsible">
+      <button id="audioBtn">▶ Iniciar</button>
+      <button id="viewBtn" class="secondary">👁 Vista Paciente</button>
+
+      <select id="modeSelect" title="Modo de estimulación">
+        <option value="manual">3D: Libre (Tocar o Arrastrar esfera)</option>
+        <option value="through">3D: Atravesar Centro (Izq ↔ Der)</option>
+        <option value="vertical">3D: Vertical (Arriba ↔ Abajo)</option>
+        <option value="orbit">3D: Órbita 360° (Alrededor)</option>
+        <option value="pingpong">Luz: Vaivén Barra (Izq ↔ Der)</option>
+        <option value="ltr">Luz: Barra Izquierda → Derecha</option>
+        <option value="rtl">Luz: Barra Derecha → Izquierda</option>
+      </select>
+
+      <select id="soundTypeSelect" title="Modo de reproducción de audio">
+        <option value="continuous" selected>Modo: Continuo 3D</option>
+        <option value="pulse">Modo: Pulso por Pase</option>
+      </select>
+
+      <select id="tonePresetSelect" title="Tono terapéutico EMDR">
+        <option value="sine_soft" selected>Tono: Puro Suave (432 Hz)</option>
+        <option value="deep_ground">Tono: Grave Anclaje (174 Hz)</option>
+        <option value="chime">Tono: Cuenco / Campanilla</option>
+        <option value="woodblock">Tono: Toque Madera (Tapping)</option>
+        <option value="heartbeat">Tono: Latido Cardíaco</option>
+        <option value="rain">Tono: Brisa / Lluvia Suave</option>
+      </select>
+
+      <select id="earMapSelect" title="Orientación de canales L/R">
+        <option value="screen" selected>Oídos: Según Pantalla (Izq/Der)</option>
+        <option value="anatomical">Oídos: Anatómico (Cabeza 3D)</option>
+      </select>
+
+      <select id="setLimitSelect" title="Pausa automática por tanda">
+        <option value="0" selected>Tanda: Libre</option>
+        <option value="24">Tanda: 24 pases</option>
+        <option value="30">Tanda: 30 pases</option>
+      </select>
+
+      <select id="colorSelect" title="Color de luz">
+        <option value="red">Luz Roja (Penguin)</option>
+        <option value="blue">Luz Azul (Clásica)</option>
+        <option value="green">Luz Verde (Calma)</option>
+      </select>
+
+      <div class="control-group">
+        <span>Velocidad:</span>
+        <input type="range" id="speedRange" min="0.4" max="2.4" step="0.1" value="1.0">
+      </div>
+    </div>
+
+    <div class="hint collapsible">
+      • <b>Panel libre:</b> Arrastra este panel a cualquier borde. • <b>Sonido 3D:</b> Toca cualquier punto (incluso el centro) o arrastra la esfera. • <b>ESC:</b> Detener.
     </div>
   </div>
 
+  <div id="zoneIndicator">Zona: Nivel oídos / Centro interior | Balance: 50% Izq · 50% Der</div>
   <div id="statusMsg">Cargando motor 3D...</div>
 
   <script type="module">
     const statusMsg = document.getElementById('statusMsg');
+    const zoneIndicator = document.getElementById('zoneIndicator');
+
+    // Arrastre fluido del panel desde cualquier parte libre (Ratón y Táctil)
+    const uiPanel = document.getElementById('ui');
+    const minimizeBtn = document.getElementById('minimizeBtn');
+    const quickAudioBtn = document.getElementById('quickAudioBtn');
+    let isDraggingPanel = false;
+    let panelOffset = { x: 0, y: 0 };
+
+    uiPanel.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (['BUTTON', 'SELECT', 'INPUT', 'OPTION'].includes(e.target.tagName)) return;
+      isDraggingPanel = true;
+      const rect = uiPanel.getBoundingClientRect();
+      uiPanel.style.left = rect.left + 'px';
+      uiPanel.style.top = rect.top + 'px';
+      uiPanel.style.bottom = 'auto';
+      uiPanel.style.right = 'auto';
+      panelOffset.x = e.clientX - rect.left;
+      panelOffset.y = e.clientY - rect.top;
+      uiPanel.setPointerCapture(e.pointerId);
+    });
+
+    uiPanel.addEventListener('pointermove', (e) => {
+      if (!isDraggingPanel) return;
+      e.stopPropagation();
+      const maxX = Math.max(0, window.innerWidth - uiPanel.offsetWidth);
+      const maxY = Math.max(0, window.innerHeight - uiPanel.offsetHeight);
+      const nextX = Math.max(0, Math.min(maxX, e.clientX - panelOffset.x));
+      const nextY = Math.max(0, Math.min(maxY, e.clientY - panelOffset.y));
+      uiPanel.style.left = nextX + 'px';
+      uiPanel.style.top = nextY + 'px';
+    });
+
+    uiPanel.addEventListener('pointerup', (e) => {
+      if (!isDraggingPanel) return;
+      e.stopPropagation();
+      isDraggingPanel = false;
+      if (uiPanel.hasPointerCapture(e.pointerId)) {
+        uiPanel.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    minimizeBtn.addEventListener('click', () => {
+      const isMin = uiPanel.classList.toggle('minimized');
+      minimizeBtn.textContent = isMin ? 'Expandir' : 'Compactar';
+      quickAudioBtn.style.display = isMin ? 'inline-block' : 'none';
+    });
 
     try {
       const cdnModuleUrl = ['https:/', 'cdn.jsdelivr.net', 'npm', 'three@0.174.0', 'build', 'three.module.js'].join('/');
@@ -111,7 +218,7 @@
 
       // 1. Escena, Cámara y Renderizador
       const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x090c12, 0.035);
+      scene.fog = new THREE.FogExp2(0x090c12, 0.03);
 
       const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -119,12 +226,13 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       document.body.appendChild(renderer.domElement);
 
-      // Control orbital 360° nativo (ratón + táctil)
+      // Control orbital 360° nativo
       let camTheta = 0;
       let camPhi = 1.42;
-      let camRadius = 6.6;
-      const camTarget = new THREE.Vector3(0, 0.0, 0);
+      let camRadius = 6.8;
+      const camTarget = new THREE.Vector3(0, 0.3, 0);
       let isDraggingCam = false;
+      let isDraggingSphere = false;
       let prevPointer = { x: 0, y: 0 };
       let downPos = { x: 0, y: 0 };
       let isPatientView = false;
@@ -135,8 +243,8 @@
           camera.lookAt(0, 0, 0);
           return;
         }
-        camPhi = Math.max(0.25, Math.min(Math.PI - 0.25, camPhi));
-        camRadius = Math.max(3.5, Math.min(11.0, camRadius));
+        camPhi = Math.max(0.2, Math.min(Math.PI - 0.2, camPhi));
+        camRadius = Math.max(3.5, Math.min(11.5, camRadius));
         camera.position.x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
         camera.position.y = camTarget.y + camRadius * Math.cos(camPhi);
         camera.position.z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
@@ -152,15 +260,22 @@
       }, { passive: false });
 
       // 2. Iluminación
-      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-      const dirLight = new THREE.DirectionalLight(0xf1f5f9, 1.1);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dirLight = new THREE.DirectionalLight(0xf1f5f9, 1.2);
       dirLight.position.set(2.5, 5, 4);
       scene.add(dirLight);
 
-      // 3. Modelo de Cabeza Humana 3D (mira hacia +Z)
+      // 3. Modelo de Cabeza Humana 3D Translúcida
+      const headCenterY = 0.65;
       const headGroup = new THREE.Group();
-      const headMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.1 });
-      const featureMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35 });
+      const headMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b, roughness: 0.38, metalness: 0.1,
+        transparent: true, opacity: 0.62, depthWrite: false
+      });
+      const featureMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8, roughness: 0.32,
+        transparent: true, opacity: 0.85
+      });
 
       const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.95, 36, 36), headMat);
       cranium.scale.set(0.86, 1.12, 1.0);
@@ -175,14 +290,29 @@
       nose.position.set(0, -0.05, 1.02);
       headGroup.add(nose);
 
-      const earGeo = new THREE.SphereGeometry(0.2, 16, 16);
+      const earGeo = new THREE.SphereGeometry(0.21, 16, 16);
       earGeo.scale(0.38, 1.1, 0.7);
-      const leftEar = new THREE.Mesh(earGeo, featureMat);
-      leftEar.position.set(0.84, -0.05, 0);
-      const rightEar = new THREE.Mesh(earGeo, featureMat);
-      rightEar.position.set(-0.84, -0.05, 0);
-      headGroup.add(leftEar, rightEar);
-      headGroup.position.y = 0.35;
+      const earMatA = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.45 });
+      const earMatB = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.45 });
+
+      const posXEar = new THREE.Mesh(earGeo, earMatB);
+      posXEar.position.set(0.84, -0.05, 0);
+      const negXEar = new THREE.Mesh(earGeo, earMatA);
+      negXEar.position.set(-0.84, -0.05, 0);
+      headGroup.add(posXEar, negXEar);
+
+      const axisMat = new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.55 });
+      const lrLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-2.3, 0, 0), new THREE.Vector3(2.3, 0, 0)]),
+        axisMat
+      );
+      const udLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1.8, 0), new THREE.Vector3(0, 1.9, 0)]),
+        axisMat
+      );
+      headGroup.add(lrLine, udLine);
+
+      headGroup.position.y = headCenterY;
       scene.add(headGroup);
 
       const orbitRing = new THREE.Mesh(
@@ -190,10 +320,10 @@
         new THREE.MeshBasicMaterial({ color: 0x334155, side: THREE.DoubleSide })
       );
       orbitRing.rotation.x = Math.PI / 2;
-      orbitRing.position.y = 0.35;
+      orbitRing.position.y = headCenterY;
       scene.add(orbitRing);
 
-      // 4. Barra Horizontal LED (Estilo The Penguin)
+      // 4. Barra Horizontal LED
       const barGroup = new THREE.Group();
       const baseBarWidth = 5.4;
       const barFrame = new THREE.Mesh(
@@ -205,19 +335,19 @@
         new THREE.MeshBasicMaterial({ color: 0x334155 })
       );
       barGroup.add(barFrame, barTrack);
-      barGroup.position.set(0, -1.35, 1.35);
+      barGroup.position.set(0, -1.15, 1.35);
       scene.add(barGroup);
 
       // 5. Esfera Luminosa y Sonora
       const lightMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-      const soundSphere = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 24), lightMat);
+      const soundSphere = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 24), lightMat);
       const halo = new THREE.Mesh(
-        new THREE.SphereGeometry(0.35, 24, 24),
-        new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.34 })
+        new THREE.SphereGeometry(0.38, 24, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.35 })
       );
       const pointLight = new THREE.PointLight(0xff2a2a, 5.5, 8);
       soundSphere.add(halo, pointLight);
-      soundSphere.position.set(0, barGroup.position.y, barGroup.position.z + 0.09);
+      soundSphere.position.set(0, headCenterY, 0);
       scene.add(soundSphere);
 
       const colorMap = { red: 0xff2a2a, blue: 0x38bdf8, green: 0x22c55e };
@@ -228,7 +358,6 @@
         pointLight.color.setHex(hex);
       });
 
-      // Ajuste responsivo de la barra
       let currentMaxSpan = (baseBarWidth - 0.45) / 2;
 
       function updateResponsiveLayout() {
@@ -236,7 +365,7 @@
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
 
-        const camZ = isPatientView ? 5.2 : 6.6;
+        const camZ = isPatientView ? 5.2 : 6.8;
         const distToBar = camZ - barGroup.position.z;
         const visibleHeight = 2 * distToBar * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
         const visibleWidth = visibleHeight * camera.aspect;
@@ -245,103 +374,374 @@
         const scaleX = targetWidth / baseBarWidth;
         barGroup.scale.set(scaleX, 1, 1);
         currentMaxSpan = (targetWidth - 0.36) / 2;
+
+        const rect = uiPanel.getBoundingClientRect();
+        if (rect.right > window.innerWidth) {
+          uiPanel.style.left = Math.max(0, window.innerWidth - rect.width) + 'px';
+        }
+        if (rect.bottom > window.innerHeight) {
+          uiPanel.style.top = Math.max(0, window.innerHeight - rect.height) + 'px';
+          uiPanel.style.bottom = 'auto';
+        }
       }
       window.addEventListener('resize', updateResponsiveLayout);
       updateResponsiveLayout();
 
-      // 6. Motor de Audio Espacial 3D (Web Audio API + HRTF)
-      let audioCtx, panner, contOsc, contGain, isPlaying = false;
+      // 6. Motor Psicoacústico 3D + Sintetizador de Tonos Clínicos EMDR
+      let audioCtx, stereoPanner, hrtfPanner, elevationFilter, lowBodyFilter, rearFilter;
+      let directGain, hrtfGain, reverbGain, contOsc, contOscHarm, contGain, contHarmGain;
+      let pinkNoiseBuffer, noiseSource, noiseGain, isPlaying = false;
+      let currentNormY = 0;
+
+      function createSpaceImpulse(ctx, duration = 0.65, decay = 2.5) {
+        const length = Math.floor(ctx.sampleRate * duration);
+        const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = impulse.getChannelData(ch);
+          for (let i = 0; i < length; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+          }
+        }
+        return impulse;
+      }
+
+      function createPinkNoiseBuffer(ctx, duration = 3.0) {
+        const bufferSize = Math.floor(ctx.sampleRate * duration);
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = buffer.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555179;
+          b1 = 0.99332 * b1 + white * 0.0750759;
+          b2 = 0.96900 * b2 + white * 0.1538520;
+          b3 = 0.86650 * b3 + white * 0.3104856;
+          b4 = 0.55000 * b4 + white * 0.5329522;
+          b5 = -0.7616 * b5 - white * 0.0168980;
+          output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.08;
+          b6 = white * 0.115926;
+        }
+        return buffer;
+      }
 
       function initAudio() {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
 
-        panner = audioCtx.createPanner();
-        panner.panningModel = 'HRTF';
-        panner.distanceModel = 'inverse';
-        panner.refDistance = 1.2;
-        panner.maxDistance = 12;
-        panner.rolloffFactor = 1;
-        panner.connect(audioCtx.destination);
+        elevationFilter = audioCtx.createBiquadFilter();
+        elevationFilter.type = 'peaking';
+        elevationFilter.frequency.value = 4800;
+        elevationFilter.Q.value = 1.4;
+        elevationFilter.gain.value = 0;
 
-        updateListenerOrientation();
+        lowBodyFilter = audioCtx.createBiquadFilter();
+        lowBodyFilter.type = 'lowshelf';
+        lowBodyFilter.frequency.value = 240;
+        lowBodyFilter.gain.value = 0;
 
+        rearFilter = audioCtx.createBiquadFilter();
+        rearFilter.type = 'lowpass';
+        rearFilter.frequency.value = 12000;
+
+        stereoPanner = audioCtx.createStereoPanner();
+        directGain = audioCtx.createGain();
+        directGain.gain.value = 0.85;
+
+        hrtfPanner = audioCtx.createPanner();
+        hrtfPanner.panningModel = 'HRTF';
+        hrtfPanner.distanceModel = 'inverse';
+        hrtfPanner.refDistance = 1.0;
+        hrtfPanner.maxDistance = 12;
+        hrtfGain = audioCtx.createGain();
+        hrtfGain.gain.value = 0.25;
+
+        const convolver = audioCtx.createConvolver();
+        convolver.buffer = createSpaceImpulse(audioCtx);
+        reverbGain = audioCtx.createGain();
+        reverbGain.gain.value = 0.05;
+
+        elevationFilter.connect(lowBodyFilter);
+        lowBodyFilter.connect(rearFilter);
+
+        rearFilter.connect(stereoPanner);
+        stereoPanner.connect(directGain);
+        directGain.connect(audioCtx.destination);
+
+        rearFilter.connect(hrtfPanner);
+        hrtfPanner.connect(hrtfGain);
+        hrtfGain.connect(audioCtx.destination);
+
+        rearFilter.connect(convolver);
+        convolver.connect(reverbGain);
+        reverbGain.connect(audioCtx.destination);
+
+        // Osciladores continuos (Fundamental + Armónico suave)
         contOsc = audioCtx.createOscillator();
         contOsc.type = 'sine';
-        contOsc.frequency.value = 396;
+        contOsc.frequency.value = 432;
 
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.value = 750;
+        contOscHarm = audioCtx.createOscillator();
+        contOscHarm.type = 'sine';
+        contOscHarm.frequency.value = 648;
 
         contGain = audioCtx.createGain();
         contGain.gain.value = 0.0001;
 
-        contOsc.connect(filter);
-        filter.connect(contGain);
-        contGain.connect(panner);
+        contHarmGain = audioCtx.createGain();
+        contHarmGain.gain.value = 0.0001;
+
+        contOsc.connect(contGain);
+        contGain.connect(elevationFilter);
+
+        contOscHarm.connect(contHarmGain);
+        contHarmGain.connect(elevationFilter);
+
         contOsc.start();
+        contOscHarm.start();
+
+        // Generador de ruido rosa continuo (Brisa / Lluvia suave)
+        pinkNoiseBuffer = createPinkNoiseBuffer(audioCtx);
+        noiseSource = audioCtx.createBufferSource();
+        noiseSource.buffer = pinkNoiseBuffer;
+        noiseSource.loop = true;
+
+        const rainFilter = audioCtx.createBiquadFilter();
+        rainFilter.type = 'bandpass';
+        rainFilter.frequency.value = 950;
+        rainFilter.Q.value = 0.65;
+
+        noiseGain = audioCtx.createGain();
+        noiseGain.gain.value = 0.0001;
+
+        noiseSource.connect(rainFilter);
+        rainFilter.connect(noiseGain);
+        noiseGain.connect(elevationFilter);
+        noiseSource.start();
       }
 
-      function updateListenerOrientation() {
-        if (!audioCtx) return;
-        const dirZ = isPatientView ? -1 : 1;
-        audioCtx.listener.positionX.value = 0;
-        audioCtx.listener.positionY.value = 0;
-        audioCtx.listener.positionZ.value = 0;
-        audioCtx.listener.forwardX.value = 0;
-        audioCtx.listener.forwardY.value = 0;
-        audioCtx.listener.forwardZ.value = dirZ;
-        audioCtx.listener.upX.value = 0;
-        audioCtx.listener.upY.value = 1;
-        audioCtx.listener.upZ.value = 0;
+      function getBaseFreqForPreset(preset) {
+        if (preset === 'deep_ground') return 174;
+        if (preset === 'chime') return 528;
+        if (preset === 'heartbeat') return 72;
+        if (preset === 'woodblock') return 320;
+        return 432;
       }
 
-      function syncAudioToSphere() {
-        if (!panner) return;
-        panner.positionX.value = soundSphere.position.x;
-        panner.positionY.value = soundSphere.position.y;
-        panner.positionZ.value = soundSphere.position.z;
+      function updateContinuousAudioState() {
+        if (!audioCtx || !contGain || !noiseGain) return;
+        const now = audioCtx.currentTime;
+        const isContinuous = document.getElementById('soundTypeSelect').value === 'continuous';
+        const preset = document.getElementById('tonePresetSelect').value;
+
+        if (!isPlaying || !isContinuous) {
+          contGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          contHarmGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          noiseGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          return;
+        }
+
+        if (preset === 'rain') {
+          contGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          contHarmGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          noiseGain.gain.setTargetAtTime(0.55, now, 0.08);
+        } else {
+          noiseGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          const baseF = getBaseFreqForPreset(preset) + currentNormY * 28;
+          contOsc.type = (preset === 'woodblock' || preset === 'heartbeat') ? 'triangle' : 'sine';
+          contOsc.frequency.setTargetAtTime(baseF, now, 0.04);
+          contGain.gain.setTargetAtTime(preset === 'deep_ground' ? 0.32 : 0.24, now, 0.06);
+
+          if (preset === 'chime') {
+            contOscHarm.frequency.setTargetAtTime(baseF * 1.5, now, 0.04);
+            contHarmGain.gain.setTargetAtTime(0.08, now, 0.06);
+          } else {
+            contHarmGain.gain.setTargetAtTime(0.0001, now, 0.05);
+          }
+        }
       }
 
-      function playSoftPulse(pitch = 432) {
+      // Síntesis de pulsos clínicos EMDR por pase
+      function playEmdrPulse(side = 0) {
         if (!audioCtx || !isPlaying) return;
         if (document.getElementById('soundTypeSelect').value !== 'pulse') return;
 
         const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const preset = document.getElementById('tonePresetSelect').value;
 
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(pitch, now);
+        if (preset === 'sine_soft') {
+          const freq = side < 0 ? 432 : (side > 0 ? 396 : 415);
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.3, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(elevationFilter);
+          osc.start(now);
+          osc.stop(now + 0.3);
 
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.28, now + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+        } else if (preset === 'deep_ground') {
+          const freq = side < 0 ? 196 : (side > 0 ? 174 : 185);
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.38, now + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+          osc.connect(gain);
+          gain.connect(elevationFilter);
+          osc.start(now);
+          osc.stop(now + 0.35);
 
-        osc.connect(gain);
-        gain.connect(panner);
-        osc.start(now);
-        osc.stop(now + 0.25);
+        } else if (preset === 'chime') {
+          const base = side < 0 ? 528 : (side > 0 ? 480 : 504);
+          [1, 2.0, 2.98].forEach((mult, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(base * mult, now);
+            const amp = 0.24 / (idx + 1);
+            const dur = 0.55 / (idx * 0.6 + 1);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.linearRampToValueAtTime(amp, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            osc.connect(gain);
+            gain.connect(elevationFilter);
+            osc.start(now);
+            osc.stop(now + dur + 0.02);
+          });
+
+        } else if (preset === 'woodblock') {
+          const osc = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+          const startF = side < 0 ? 780 : 690;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(startF, now);
+          osc.frequency.exponentialRampToValueAtTime(startF * 0.55, now + 0.055);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(startF, now);
+          filter.Q.value = 3.0;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.45, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(elevationFilter);
+          osc.start(now);
+          osc.stop(now + 0.085);
+
+        } else if (preset === 'heartbeat') {
+          [0, 0.14].forEach((delay, idx) => {
+            const t = now + delay;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(idx === 0 ? 78 : 64, t);
+            osc.frequency.exponentialRampToValueAtTime(38, t + 0.11);
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.linearRampToValueAtTime(idx === 0 ? 0.52 : 0.36, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+            osc.connect(gain);
+            gain.connect(elevationFilter);
+            osc.start(t);
+            osc.stop(t + 0.14);
+          });
+
+        } else if (preset === 'rain' && pinkNoiseBuffer) {
+          const src = audioCtx.createBufferSource();
+          src.buffer = pinkNoiseBuffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = side < 0 ? 1100 : 880;
+          filter.Q.value = 0.7;
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.75, now + 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(elevationFilter);
+          src.start(now, Math.random() * 1.5, 0.38);
+        }
       }
 
-      function updateContinuousAudioState() {
-        if (!audioCtx || !contGain) return;
-        const isContinuous = document.getElementById('soundTypeSelect').value === 'continuous';
-        const target = (isPlaying && isContinuous) ? 0.2 : 0.0001;
-        contGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.06);
+      function syncAudioToSphere() {
+        const x = soundSphere.position.x;
+        const y = soundSphere.position.y - headCenterY;
+        const z = soundSphere.position.z;
+
+        const earMode = document.getElementById('earMapSelect').value;
+        const signedX = (earMode === 'anatomical' && !isPatientView) ? -x : x;
+        const panValue = Math.max(-1, Math.min(1, signedX / 1.15));
+
+        currentNormY = Math.max(-1, Math.min(1, y / 1.6));
+        const isBehind = z < -0.15;
+        const behindFactor = Math.max(0, Math.min(1, -z / 2.2));
+        const distCenter = Math.hypot(x, y, z);
+        const insideCenter = Math.max(0, 1 - distCenter / 0.95);
+
+        const leftPct = Math.round(((1 - panValue) / 2) * 100);
+        const rightPct = 100 - leftPct;
+        let vLabel = currentNormY > 0.35 ? 'Arriba' : (currentNormY < -0.35 ? 'Abajo' : 'Nivel oídos');
+        let zLabel = insideCenter > 0.45 ? 'Centro interior' : (isBehind ? 'Atrás' : 'Frente');
+        zoneIndicator.textContent = `Zona: ${vLabel} / ${zLabel} | Balance: ${leftPct}% Izq · ${rightPct}% Der`;
+
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+
+        stereoPanner.pan.setTargetAtTime(panValue, now, 0.02);
+
+        const absPan = Math.abs(panValue);
+        hrtfGain.gain.setTargetAtTime(0.28 * (1 - absPan * 0.92), now, 0.03);
+        directGain.gain.setTargetAtTime(0.75 + absPan * 0.25, now, 0.03);
+
+        hrtfPanner.positionX.value = signedX;
+        hrtfPanner.positionY.value = y;
+        hrtfPanner.positionZ.value = isPatientView ? -Math.abs(z) : -z;
+
+        elevationFilter.gain.setTargetAtTime(currentNormY * 11, now, 0.03);
+        lowBodyFilter.gain.setTargetAtTime(currentNormY < 0 ? Math.abs(currentNormY) * 9 : 0, now, 0.03);
+
+        let cutoff = 8500 + currentNormY * 5000 - behindFactor * 5200;
+        cutoff = Math.max(950, Math.min(14000, cutoff));
+        rearFilter.frequency.setTargetAtTime(cutoff, now, 0.03);
+
+        const targetRev = (0.04 + behindFactor * 0.26) * (1 - insideCenter);
+        reverbGain.gain.setTargetAtTime(targetRev, now, 0.03);
+
+        if (contOsc && document.getElementById('soundTypeSelect').value === 'continuous') {
+          const preset = document.getElementById('tonePresetSelect').value;
+          if (preset !== 'rain') {
+            const targetFreq = getBaseFreqForPreset(preset) + currentNormY * 28;
+            contOsc.frequency.setTargetAtTime(targetFreq, now, 0.04);
+            if (preset === 'chime') {
+              contOscHarm.frequency.setTargetAtTime(targetFreq * 1.5, now, 0.04);
+            }
+          }
+        }
       }
 
       document.getElementById('soundTypeSelect').addEventListener('change', updateContinuousAudioState);
+      document.getElementById('tonePresetSelect').addEventListener('change', () => {
+        updateContinuousAudioState();
+        if (isPlaying && document.getElementById('soundTypeSelect').value === 'pulse') {
+          playEmdrPulse(0);
+        }
+      });
+      document.getElementById('earMapSelect').addEventListener('change', syncAudioToSphere);
 
       // 7. Contador de pases
       let passCount = 0;
       const passCounterEl = document.getElementById('passCounter');
 
-      function registerPass(pitch = 432) {
+      function registerPass(side = 0) {
         passCount++;
         passCounterEl.textContent = `Pases: ${passCount}`;
-        playSoftPulse(pitch);
+        playEmdrPulse(side);
 
         const limit = parseInt(document.getElementById('setLimitSelect').value, 10);
         if (limit > 0 && passCount >= limit) {
@@ -355,18 +755,57 @@
       }
       document.getElementById('resetPassesBtn').addEventListener('click', resetPasses);
 
-      // 8. Interacción: Rotar cabeza 3D y ubicar punto sonoro exterior
+      // 8. Interacción 3D
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
       const dragPlane = new THREE.Plane();
 
+      function getPointerNDC(e) {
+        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      }
+
+      function moveSphereToPointer(e) {
+        getPointerNDC(e);
+        raycaster.setFromCamera(pointer, camera);
+
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        dragPlane.setFromNormalAndCoplanarPoint(camDir, new THREE.Vector3(0, headCenterY, 0));
+
+        const hit = new THREE.Vector3();
+        if (raycaster.ray.intersectPlane(dragPlane, hit)) {
+          const center = new THREE.Vector3(0, headCenterY, 0);
+          const offset = hit.clone().sub(center);
+          if (offset.length() > 3.8) offset.setLength(3.8);
+          soundSphere.position.copy(center).add(offset);
+          document.getElementById('modeSelect').value = 'manual';
+          syncAudioToSphere();
+        }
+      }
+
       renderer.domElement.addEventListener('pointerdown', (e) => {
-        isDraggingCam = true;
+        if (isDraggingPanel) return;
         downPos = { x: e.clientX, y: e.clientY };
         prevPointer = { x: e.clientX, y: e.clientY };
+
+        if (!isPatientView) {
+          getPointerNDC(e);
+          raycaster.setFromCamera(pointer, camera);
+          if (raycaster.intersectObject(soundSphere, true).length > 0) {
+            isDraggingSphere = true;
+            return;
+          }
+        }
+        isDraggingCam = true;
       });
 
       window.addEventListener('pointermove', (e) => {
+        if (isDraggingPanel) return;
+        if (isDraggingSphere && !isPatientView) {
+          moveSphereToPointer(e);
+          return;
+        }
         if (!isDraggingCam || isPatientView) return;
         const dx = e.clientX - prevPointer.x;
         const dy = e.clientY - prevPointer.y;
@@ -377,38 +816,33 @@
       });
 
       window.addEventListener('pointerup', (e) => {
+        if (isDraggingPanel) return;
+        if (isDraggingSphere) {
+          isDraggingSphere = false;
+          playEmdrPulse(Math.sign(soundSphere.position.x));
+          return;
+        }
         if (!isDraggingCam) return;
         isDraggingCam = false;
         if (isPatientView) return;
 
         const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-        if (dist > 8) return; // Fue arrastre de rotación, no toque puntual
+        if (dist > 8) return;
 
-        pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-        pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-        raycaster.setFromCamera(pointer, camera);
-
-        if (raycaster.intersectObject(headGroup, true).length > 0) return;
-
-        const camDir = new THREE.Vector3();
-        camera.getWorldDirection(camDir);
-        dragPlane.setFromNormalAndCoplanarPoint(camDir, new THREE.Vector3(0, 0.35, 0));
-
-        const hit = new THREE.Vector3();
-        if (raycaster.ray.intersectPlane(dragPlane, hit)) {
-          const center = new THREE.Vector3(0, 0.35, 0);
-          const offset = hit.clone().sub(center);
-          if (offset.length() < 1.55) offset.setLength(1.55);
-          if (offset.length() > 4.2) offset.setLength(4.2);
-          soundSphere.position.copy(center).add(offset);
-          document.getElementById('modeSelect').value = 'manual';
-          syncAudioToSphere();
-          playSoftPulse(440);
-        }
+        moveSphereToPointer(e);
+        playEmdrPulse(Math.sign(soundSphere.position.x));
       });
 
       // 9. Controles de Inicio / Pausa / Vista
       const audioBtn = document.getElementById('audioBtn');
+
+      function updatePlayButtonsUI(playing) {
+        const label = playing ? '⏹ Pausar' : '▶ Iniciar';
+        audioBtn.textContent = label;
+        quickAudioBtn.textContent = label;
+        audioBtn.classList.toggle('stop', playing);
+        quickAudioBtn.classList.toggle('stop', playing);
+      }
 
       async function startSession() {
         if (!audioCtx) initAudio();
@@ -417,19 +851,26 @@
         if (limit > 0 && passCount >= limit) resetPasses();
 
         isPlaying = true;
-        audioBtn.textContent = '⏹ Pausar';
-        audioBtn.classList.add('stop');
+        updatePlayButtonsUI(true);
         updateContinuousAudioState();
+        syncAudioToSphere();
+        if (document.getElementById('soundTypeSelect').value === 'pulse') {
+          playEmdrPulse(Math.sign(soundSphere.position.x));
+        }
       }
 
       function stopSession() {
         isPlaying = false;
-        audioBtn.textContent = '▶ Iniciar';
-        audioBtn.classList.remove('stop');
+        updatePlayButtonsUI(false);
         updateContinuousAudioState();
       }
 
       audioBtn.addEventListener('click', () => {
+        if (!isPlaying) startSession();
+        else stopSession();
+      });
+
+      quickAudioBtn.addEventListener('click', () => {
         if (!isPlaying) startSession();
         else stopSession();
       });
@@ -446,29 +887,29 @@
 
         if (isPatientView) {
           barGroup.position.set(0, 0, 1.35);
-          if (['manual', 'orbit'].includes(document.getElementById('modeSelect').value)) {
+          if (['manual', 'orbit', 'through', 'vertical'].includes(document.getElementById('modeSelect').value)) {
             document.getElementById('modeSelect').value = 'pingpong';
           }
           soundSphere.position.set(0, 0, 1.44);
           viewBtn.textContent = '🧠 Vista Cabeza 3D';
         } else {
-          barGroup.position.set(0, -1.35, 1.35);
-          soundSphere.position.set(0, -1.35, 1.44);
+          barGroup.position.set(0, -1.15, 1.35);
+          soundSphere.position.set(0, headCenterY, 0);
           viewBtn.textContent = '👁 Vista Paciente';
         }
         updateCameraTransform();
         updateResponsiveLayout();
-        updateListenerOrientation();
+        syncAudioToSphere();
       });
 
       const toggleMenuBtn = document.getElementById('toggleMenuBtn');
-      const uiPanel = document.getElementById('ui');
       toggleMenuBtn.addEventListener('click', () => {
         uiPanel.classList.toggle('hidden');
-        toggleMenuBtn.textContent = uiPanel.classList.contains('hidden') ? 'Mostrar menú' : 'Ocultar menú';
+        toggleMenuBtn.textContent = uiPanel.classList.contains('hidden') ? 'Mostrar panel' : 'Ocultar panel';
       });
 
       statusMsg.style.display = 'none';
+      syncAudioToSphere();
 
       // 10. Bucle Principal de Animación
       let phase = 0;
@@ -482,23 +923,41 @@
         const mode = document.getElementById('modeSelect').value;
         const speed = parseFloat(document.getElementById('speedRange').value);
 
-        barGroup.visible = !['manual', 'orbit'].includes(mode);
+        barGroup.visible = ['pingpong', 'ltr', 'rtl'].includes(mode);
 
         if (isPlaying) {
-          if (mode === 'pingpong') {
+          if (mode === 'through') {
+            phase += dt * speed * 2.2;
+            const x = Math.sin(phase) * 2.2;
+            const cosSign = Math.sign(Math.cos(phase)) || 1;
+            if (cosSign !== prevSign) {
+              prevSign = cosSign;
+              registerPass(cosSign < 0 ? 1 : -1);
+            }
+            soundSphere.position.set(x, headCenterY, 0);
+          } else if (mode === 'vertical') {
+            phase += dt * speed * 2.0;
+            const y = headCenterY + Math.sin(phase) * 1.75;
+            const cosSign = Math.sign(Math.cos(phase)) || 1;
+            if (cosSign !== prevSign) {
+              prevSign = cosSign;
+              registerPass(0);
+            }
+            soundSphere.position.set(0, y, 0.25);
+          } else if (mode === 'pingpong') {
             phase += dt * speed * 2.6;
             const x = Math.sin(phase) * currentMaxSpan;
             const cosSign = Math.sign(Math.cos(phase)) || 1;
             if (cosSign !== prevSign) {
               prevSign = cosSign;
-              registerPass(cosSign < 0 ? 432 : 396);
+              registerPass(cosSign < 0 ? 1 : -1);
             }
             soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.09);
           } else if (mode === 'ltr') {
             linearProgress += dt * speed * 0.65;
             if (linearProgress >= 1) {
               linearProgress %= 1;
-              registerPass(432);
+              registerPass(1);
             }
             const x = -currentMaxSpan + linearProgress * (currentMaxSpan * 2);
             soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.09);
@@ -506,7 +965,7 @@
             linearProgress += dt * speed * 0.65;
             if (linearProgress >= 1) {
               linearProgress %= 1;
-              registerPass(396);
+              registerPass(-1);
             }
             const x = currentMaxSpan - linearProgress * (currentMaxSpan * 2);
             soundSphere.position.set(x, barGroup.position.y, barGroup.position.z + 0.09);
@@ -514,9 +973,9 @@
             const prevHalfTurns = Math.floor(phase / Math.PI);
             phase += dt * speed * 1.8;
             if (Math.floor(phase / Math.PI) > prevHalfTurns) {
-              registerPass(415);
+              registerPass(Math.sign(Math.cos(phase)));
             }
-            soundSphere.position.set(Math.cos(phase) * 2.5, 0.35, Math.sin(phase) * 2.5);
+            soundSphere.position.set(Math.cos(phase) * 2.5, headCenterY, Math.sin(phase) * 2.5);
           }
         }
 
@@ -532,3 +991,4 @@
   </script>
 </body>
 </html>
+
