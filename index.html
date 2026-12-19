@@ -28,7 +28,7 @@
       padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
     }
     #ui {
-      position: absolute; bottom: 48px; left: 12px; width: min(780px, calc(100vw - 24px));
+      position: absolute; bottom: 48px; left: 12px; width: min(820px, calc(100vw - 24px));
       display: flex; flex-direction: column; gap: 8px;
       background: rgba(15, 23, 42, 0.22);
       padding: 10px 12px;
@@ -60,6 +60,7 @@
     }
     button.stop { background: rgba(220, 38, 38, 0.82); }
     button.secondary { background: rgba(51, 65, 85, 0.52); }
+    button.active-toggle { background: rgba(16, 185, 129, 0.78); border-color: rgba(167, 243, 208, 0.4); }
     button.mini-btn { padding: 4px 9px; font-size: 12px; background: rgba(51, 65, 85, 0.55); }
     select { background: rgba(15, 23, 42, 0.48); border: 1px solid rgba(148, 163, 184, 0.28); color: #f8fafc; }
     select option { background: #0f172a; color: #f8fafc; }
@@ -69,7 +70,8 @@
       border: 1px solid rgba(148, 163, 184, 0.22);
       padding: 6px 10px; border-radius: 8px;
     }
-    input[type="range"] { width: 76px; accent-color: #ef4444; cursor: pointer; }
+    input[type="range"] { width: 72px; accent-color: #ef4444; cursor: pointer; }
+    #volumeRange { accent-color: #38bdf8; }
     .hint { font-size: 11.5px; color: #e2e8f0; width: 100%; line-height: 1.35; opacity: 0.88; }
     #zoneIndicator {
       position: absolute; bottom: 12px; left: 12px;
@@ -105,6 +107,7 @@
     <div class="panel-controls collapsible">
       <button id="audioBtn">▶ Iniciar</button>
       <button id="viewBtn" class="secondary">👁 Vista Paciente</button>
+      <button id="vibeBtn" class="secondary" title="Vibración háptica sincronizada en celulares">📳 Vibración: OFF</button>
 
       <select id="modeSelect" title="Modo de estimulación">
         <option value="manual">3D: Libre (Tocar o Arrastrar esfera)</option>
@@ -150,6 +153,12 @@
       <div class="control-group">
         <span>Velocidad:</span>
         <input type="range" id="speedRange" min="0.4" max="2.4" step="0.1" value="1.0">
+      </div>
+
+      <div class="control-group">
+        <span>Volumen:</span>
+        <input type="range" id="volumeRange" min="0" max="1" step="0.05" value="0.85">
+        <span id="volLabel" style="min-width:32px; text-align:right;">85%</span>
       </div>
     </div>
 
@@ -210,6 +219,26 @@
       const isMin = uiPanel.classList.toggle('minimized');
       minimizeBtn.textContent = isMin ? 'Expandir' : 'Compactar';
       quickAudioBtn.style.display = isMin ? 'inline-block' : 'none';
+    });
+
+    // Control de vibración háptica en celulares
+    let isVibeEnabled = false;
+    const vibeBtn = document.getElementById('vibeBtn');
+
+    function triggerHapticPulse(duration = 55) {
+      if (!isVibeEnabled) return;
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try {
+          navigator.vibrate(duration);
+        } catch (_) {}
+      }
+    }
+
+    vibeBtn.addEventListener('click', () => {
+      isVibeEnabled = !isVibeEnabled;
+      vibeBtn.textContent = isVibeEnabled ? '📳 Vibración: ON' : '📳 Vibración: OFF';
+      vibeBtn.classList.toggle('active-toggle', isVibeEnabled);
+      if (isVibeEnabled) triggerHapticPulse(45);
     });
 
     try {
@@ -387,11 +416,22 @@
       window.addEventListener('resize', updateResponsiveLayout);
       updateResponsiveLayout();
 
-      // 6. Motor Psicoacústico 3D + Sintetizador de Tonos Clínicos EMDR
-      let audioCtx, stereoPanner, hrtfPanner, elevationFilter, lowBodyFilter, rearFilter;
+      // 6. Motor Psicoacústico 3D + Volumen Maestro + Tonos Clínicos EMDR
+      let audioCtx, masterGain, stereoPanner, hrtfPanner, elevationFilter, lowBodyFilter, rearFilter;
       let directGain, hrtfGain, reverbGain, contOsc, contOscHarm, contGain, contHarmGain;
       let pinkNoiseBuffer, noiseSource, noiseGain, isPlaying = false;
       let currentNormY = 0;
+
+      const volumeRange = document.getElementById('volumeRange');
+      const volLabel = document.getElementById('volLabel');
+
+      volumeRange.addEventListener('input', () => {
+        const val = parseFloat(volumeRange.value);
+        volLabel.textContent = `${Math.round(val * 100)}%`;
+        if (audioCtx && masterGain) {
+          masterGain.gain.setTargetAtTime(val, audioCtx.currentTime, 0.025);
+        }
+      });
 
       function createSpaceImpulse(ctx, duration = 0.65, decay = 2.5) {
         const length = Math.floor(ctx.sampleRate * duration);
@@ -427,6 +467,10 @@
       function initAudio() {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContext();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = parseFloat(volumeRange.value);
+        masterGain.connect(audioCtx.destination);
 
         elevationFilter = audioCtx.createBiquadFilter();
         elevationFilter.type = 'peaking';
@@ -465,17 +509,16 @@
 
         rearFilter.connect(stereoPanner);
         stereoPanner.connect(directGain);
-        directGain.connect(audioCtx.destination);
+        directGain.connect(masterGain);
 
         rearFilter.connect(hrtfPanner);
         hrtfPanner.connect(hrtfGain);
-        hrtfGain.connect(audioCtx.destination);
+        hrtfGain.connect(masterGain);
 
         rearFilter.connect(convolver);
         convolver.connect(reverbGain);
-        reverbGain.connect(audioCtx.destination);
+        reverbGain.connect(masterGain);
 
-        // Osciladores continuos (Fundamental + Armónico suave)
         contOsc = audioCtx.createOscillator();
         contOsc.type = 'sine';
         contOsc.frequency.value = 432;
@@ -499,7 +542,6 @@
         contOsc.start();
         contOscHarm.start();
 
-        // Generador de ruido rosa continuo (Brisa / Lluvia suave)
         pinkNoiseBuffer = createPinkNoiseBuffer(audioCtx);
         noiseSource = audioCtx.createBufferSource();
         noiseSource.buffer = pinkNoiseBuffer;
@@ -560,7 +602,6 @@
         }
       }
 
-      // Síntesis de pulsos clínicos EMDR por pase
       function playEmdrPulse(side = 0) {
         if (!audioCtx || !isPlaying) return;
         if (document.getElementById('soundTypeSelect').value !== 'pulse') return;
@@ -734,7 +775,7 @@
       });
       document.getElementById('earMapSelect').addEventListener('change', syncAudioToSphere);
 
-      // 7. Contador de pases
+      // 7. Contador de pases + Vibración sincronizada
       let passCount = 0;
       const passCounterEl = document.getElementById('passCounter');
 
@@ -742,6 +783,7 @@
         passCount++;
         passCounterEl.textContent = `Pases: ${passCount}`;
         playEmdrPulse(side);
+        triggerHapticPulse(55);
 
         const limit = parseInt(document.getElementById('setLimitSelect').value, 10);
         if (limit > 0 && passCount >= limit) {
@@ -820,6 +862,7 @@
         if (isDraggingSphere) {
           isDraggingSphere = false;
           playEmdrPulse(Math.sign(soundSphere.position.x));
+          triggerHapticPulse(45);
           return;
         }
         if (!isDraggingCam) return;
@@ -831,6 +874,7 @@
 
         moveSphereToPointer(e);
         playEmdrPulse(Math.sign(soundSphere.position.x));
+        triggerHapticPulse(45);
       });
 
       // 9. Controles de Inicio / Pausa / Vista
@@ -863,6 +907,9 @@
         isPlaying = false;
         updatePlayButtonsUI(false);
         updateContinuousAudioState();
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try { navigator.vibrate(0); } catch (_) {}
+        }
       }
 
       audioBtn.addEventListener('click', () => {
@@ -991,4 +1038,3 @@
   </script>
 </body>
 </html>
-
